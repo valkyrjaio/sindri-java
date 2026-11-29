@@ -11,6 +11,6 @@ package io.sindri.constant;
 public final class SindriInfo {
 
     public static final String VERSION = "26.5.11";
-    public static final String VERSION_BUILD_DATE_TIME = "November 28 2026 13:45:34 MST";
+    public static final String VERSION_BUILD_DATE_TIME = "November 29 2026 14:10:05 MST";
     public static final String ICON = "    ▗▄█████▄▖\n    ▝▀█████▀▘\n        █\n        █";
 }
