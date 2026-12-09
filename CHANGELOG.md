@@ -1,6 +1,10 @@
 # Release Notes for 26.x
 
-## [Unreleased](https://github.com/valkyrjaio/sindri-java/compare/v26.5.11...26.x)
+## [Unreleased](https://github.com/valkyrjaio/sindri-java/compare/v26.5.12...26.x)
+
+## [v26.5.12](https://github.com/valkyrjaio/sindri-java/compare/v26.5.11...v26.5.12) - 2026-12-08
+
+* [Dependency] build: Update Gradle dependencies by [@valkyrja-volundr](https://github.com/valkyrja-volundr)[bot] in https://github.com/valkyrjaio/sindri-java/pull/231
 
 ## [v26.5.11](https://github.com/valkyrjaio/sindri-java/compare/v26.5.10...v26.5.11) - 2026-12-07
 
