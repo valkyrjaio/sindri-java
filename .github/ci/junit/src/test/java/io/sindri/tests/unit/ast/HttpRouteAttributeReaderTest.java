@@ -93,11 +93,10 @@ public final class HttpRouteAttributeReaderTest {
     }
 
     @Test
-    void readFile_withRouteButNoRouteHandler_handlerIsNull() {
+    void readFile_withRouteButNoHandler_handlerIsNull() {
         HttpRouteAttributeResult result =
                 reader.readFile(
-                        fixturePath(
-                                "Http/Controller/TestNoRouteHandlerHttpControllerFixture.java"));
+                        fixturePath("Http/Controller/TestNoHandlerHttpControllerFixture.java"));
 
         assertEquals(1, result.routeData().size());
         HttpRouteData route = result.routeData().get("no.handler");
