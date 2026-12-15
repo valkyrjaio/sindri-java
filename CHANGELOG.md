@@ -1,6 +1,12 @@
 # Release Notes for 26.x
 
-## [Unreleased](https://github.com/valkyrjaio/sindri-java/compare/v26.6.0...26.x)
+## [Unreleased](https://github.com/valkyrjaio/sindri-java/compare/v26.6.1...26.x)
+
+## [v26.6.1](https://github.com/valkyrjaio/sindri-java/compare/v26.6.0...v26.6.1) - 2026-12-15
+
+* [Workflow] ci: Update .github workflow refs to v26.27.0 by [@valkyrja-volundr](https://github.com/valkyrja-volundr)[bot] in https://github.com/valkyrjaio/sindri-java/pull/241
+* [Workflow] ci: Update .github workflow refs to v26.28.0 by [@valkyrja-volundr](https://github.com/valkyrja-volundr)[bot] in https://github.com/valkyrjaio/sindri-java/pull/243
+* [Dependency] build: Update Gradle dependencies by [@valkyrja-volundr](https://github.com/valkyrja-volundr)[bot] in https://github.com/valkyrjaio/sindri-java/pull/239
 
 ## [v26.6.0](https://github.com/valkyrjaio/sindri-java/compare/v26.5.12...v26.6.0) - 2026-12-12
 
