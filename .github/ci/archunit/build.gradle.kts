@@ -46,7 +46,7 @@ sourceSets {
 
 dependencies {
     implementation("io.valkyrja:valkyrja:26.13.8")
-    implementation("com.github.javaparser:javaparser-symbol-solver-core:3.28.2")
+    implementation("com.github.javaparser:javaparser-symbol-solver-core:3.29.0")
     compileOnly("org.jspecify:jspecify:1.0.1")
     testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
@@ -55,7 +55,7 @@ dependencies {
     // Mirrors the JUnit build's test classpath — needed only so the tests compile here. The
     // `src` dependencies are repeated because a custom source set does not inherit `main`'s.
     "testTreeImplementation"("io.valkyrja:valkyrja:26.13.8")
-    "testTreeImplementation"("com.github.javaparser:javaparser-symbol-solver-core:3.28.2")
+    "testTreeImplementation"("com.github.javaparser:javaparser-symbol-solver-core:3.29.0")
     "testTreeImplementation"("org.junit.jupiter:junit-jupiter:6.1.3")
     "testTreeImplementation"("org.mockito:mockito-core:5.25.0")
     "testTreeImplementation"("org.mockito:mockito-junit-jupiter:5.25.0")

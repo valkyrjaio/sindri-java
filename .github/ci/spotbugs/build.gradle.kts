@@ -52,7 +52,7 @@ dependencies {
     spotbugs("com.github.spotbugs:spotbugs:4.10.5")
 
     implementation("io.valkyrja:valkyrja:26.13.8")
-    implementation("com.github.javaparser:javaparser-symbol-solver-core:3.28.2")
+    implementation("com.github.javaparser:javaparser-symbol-solver-core:3.29.0")
     compileOnly("org.jspecify:jspecify:1.0.1")
 
     // Mirrors the JUnit build's test classpath — needed only so the tests compile here.
