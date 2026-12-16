@@ -44,7 +44,7 @@ dependencies {
     jacocoAnt("org.jacoco:org.jacoco.ant:0.8.16")
 
     implementation("io.valkyrja:valkyrja:26.13.8")
-    implementation("com.github.javaparser:javaparser-symbol-solver-core:3.28.2")
+    implementation("com.github.javaparser:javaparser-symbol-solver-core:3.29.0")
     compileOnly("org.jspecify:jspecify:1.0.1")
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testImplementation("org.mockito:mockito-core:5.25.0")
