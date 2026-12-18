@@ -82,7 +82,8 @@ and source, then writes the corresponding data classes.
 
 ### Listing Available Commands
 
-Run `list` to see every command and its options:
+Run `list` to see every command. Run `help --command=<name>` to see the options
+of one command.
 
 ```
 java -jar build/libs/sindri.jar list
