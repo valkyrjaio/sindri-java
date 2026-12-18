@@ -92,8 +92,9 @@ commands and options.
 Documentation
 -------------
 
-Full Valkyrja [documentation][docs url] is baked into the framework
-repository so you can browse it offline.
+Full Valkyrja [documentation][docs url] is baked into the framework repository
+so you can browse it offline. Read the Valkyrja documentation online at
+[docs.valkyrja.io][docs site url].
 
 For framework-level questions about Valkyrja itself, see the
 [Valkyrja framework repository][framework url].
@@ -144,6 +145,7 @@ Sindri is open-source software licensed under the
 [framework url]: https://github.com/valkyrjaio/valkyrja-java
 [github sindri]: https://github.com/valkyrjaio/sindri-java
 [docs url]: https://github.com/valkyrjaio/valkyrja-java/blob/26.x/src/main/java/io/valkyrja/README.md
+[docs site url]: https://docs.valkyrja.io
 [Versioning and Release Process url]: https://github.com/valkyrjaio/valkyrja-java/blob/26.x/src/main/java/io/valkyrja/VERSIONING_AND_RELEASE_PROCESS.md
 [contributing url]: https://github.com/valkyrjaio/.github/blob/26.x/CONTRIBUTING.md
 [vocabulary url]: https://github.com/valkyrjaio/.github/blob/26.x/VOCABULARY.md
