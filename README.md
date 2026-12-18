@@ -82,12 +82,11 @@ and source, then writes the corresponding data classes.
 
 ### Listing Available Commands
 
+Run `list` to see every command and its options:
+
 ```
 java -jar build/libs/sindri.jar list
 ```
-
-See the [Sindri documentation][docs url] for the full list of generation
-commands and options.
 
 Documentation
 -------------
