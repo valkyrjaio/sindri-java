@@ -45,7 +45,7 @@ sourceSets {
 }
 
 dependencies {
-    implementation("io.valkyrja:valkyrja:26.14.0")
+    implementation("io.valkyrja:valkyrja:26.14.1")
     implementation("com.github.javaparser:javaparser-symbol-solver-core:3.29.0")
     compileOnly("org.jspecify:jspecify:1.0.1")
     errorprone("com.google.errorprone:error_prone_core:2.54.0")
