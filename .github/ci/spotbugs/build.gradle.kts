@@ -51,7 +51,7 @@ dependencies {
     // toolVersion string is reported as outdated every run but never updated — it drifts forever.
     spotbugs("com.github.spotbugs:spotbugs:4.10.5")
 
-    implementation("io.valkyrja:valkyrja:26.13.9")
+    implementation("io.valkyrja:valkyrja:26.14.1")
     implementation("com.github.javaparser:javaparser-symbol-solver-core:3.29.0")
     compileOnly("org.jspecify:jspecify:1.0.1")
 
