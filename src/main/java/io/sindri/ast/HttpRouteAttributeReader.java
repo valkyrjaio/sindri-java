@@ -17,6 +17,7 @@ import com.github.javaparser.ast.expr.ArrayInitializerExpr;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.MemberValuePair;
 import com.github.javaparser.ast.expr.NormalAnnotationExpr;
+import com.github.javaparser.ast.expr.StringLiteralExpr;
 import io.sindri.ast.abstract_.AstReader;
 import io.sindri.ast.contract.HttpRouteAttributeReaderContract;
 import io.sindri.ast.data.HandlerData;
@@ -310,7 +311,7 @@ public class HttpRouteAttributeReader extends AstReader
     }
 
     private String escapeJava(String value) {
-        return value.replace("\\", "\\\\").replace("\"", "\\\"");
+        return new StringLiteralExpr().setString(value).getValue();
     }
 
     private String buildRequestMethodsList(List<String> methods) {
