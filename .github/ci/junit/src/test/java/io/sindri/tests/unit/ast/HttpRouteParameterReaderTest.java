@@ -52,6 +52,13 @@ final class HttpRouteParameterReaderTest {
     }
 
     @Test
+    void readsARegexWithABackslashWithoutItsSourceEscape() {
+        List<HttpParameterData> params = read("@Parameter(name = \"id\", regex = \"\\\\d+\")");
+
+        assertEquals("\\d+", params.get(0).regex());
+    }
+
+    @Test
     void resolvesRegexConstantViaReflection() {
         List<HttpParameterData> params = read("@Parameter(name = \"value\", regex = Regex.ALPHA)");
 

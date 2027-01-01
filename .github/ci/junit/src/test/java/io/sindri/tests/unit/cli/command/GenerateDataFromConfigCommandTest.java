@@ -680,6 +680,7 @@ final class GenerateDataFromConfigCommandTest {
         try (URLClassLoader loader = compileAppWithDynamicRoutes(tmp)) {
             var cached = cachedCollection(loader);
 
+            assertTrue(cached.hasName(name));
             assertFalse(cached.getRegexes(RequestMethod.GET).containsValue(name));
         }
     }
