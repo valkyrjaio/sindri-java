@@ -203,7 +203,7 @@ public abstract class GenerateDataFromAst {
             for (String subProvider : data.componentProviders()) {
                 if (path.contains(subProvider)) {
                     throw new SindriProviderCycleException(
-                            subProvider, List.copyOf(path), filePath);
+                            subProvider, List.copyOf(path), getSourceName(providerFqn, filePath));
                 }
 
                 aggregated = aggregated.merge(walkProvider(subProvider, config, path));
@@ -470,6 +470,28 @@ public abstract class GenerateDataFromAst {
     }
 
     /**
+     * Get the name of a source file for an error message.
+     *
+     * @param fqn the class that the file declares
+     * @param filePath the path that the class resolved to
+     * @return the name of the source file
+     */
+    protected String getSourceName(String fqn, String filePath) {
+        // A source from the classpath resolves to a temporary file, which the run deletes.
+        return classpathSourceCache.containsKey(fqn) ? getResourceName(fqn) : filePath;
+    }
+
+    /**
+     * Get the name of a source file on the classpath.
+     *
+     * @param fqn the class that the file declares
+     * @return the resource name
+     */
+    protected String getResourceName(String fqn) {
+        return fqn.replace('.', '/') + ".java";
+    }
+
+    /**
      * Resolve a class's {@code .java} source from a sources jar on the classpath and stage it as a
      * temp file (the AST readers accept only file paths). Returns {@code ""} when not found.
      */
@@ -479,8 +501,8 @@ public abstract class GenerateDataFromAst {
             return cached;
         }
 
-        String resource = fqn.replace('.', '/') + ".java";
-        java.io.InputStream in = getClass().getClassLoader().getResourceAsStream(resource);
+        java.io.InputStream in =
+                getClass().getClassLoader().getResourceAsStream(getResourceName(fqn));
         if (in == null) {
             classpathSourceCache.put(fqn, "");
             return "";
