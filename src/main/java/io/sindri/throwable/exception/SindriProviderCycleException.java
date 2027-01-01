@@ -32,7 +32,7 @@ public class SindriProviderCycleException extends SindriInvalidArgumentException
                         + ".");
     }
 
-    private static String getNameWithoutPackage(String provider) {
+    protected static String getNameWithoutPackage(String provider) {
         return provider.substring(provider.lastIndexOf('.') + 1);
     }
 }
