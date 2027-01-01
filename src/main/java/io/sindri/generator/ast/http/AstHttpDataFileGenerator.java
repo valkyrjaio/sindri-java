@@ -8,6 +8,7 @@
 
 package io.sindri.generator.ast.http;
 
+import com.github.javaparser.ast.expr.StringLiteralExpr;
 import io.sindri.ast.data.HttpRouteData;
 import io.sindri.generator.abstract_.AstFileGenerator;
 import io.sindri.generator.enum_.GenerateStatus;
@@ -194,6 +195,6 @@ public class AstHttpDataFileGenerator extends AstFileGenerator
 
     /** Escape a value for embedding inside a Java string literal (regexes carry backslashes). */
     protected String escapeJava(String value) {
-        return value.replace("\\", "\\\\").replace("\"", "\\\"");
+        return new StringLiteralExpr().setString(value).getValue();
     }
 }

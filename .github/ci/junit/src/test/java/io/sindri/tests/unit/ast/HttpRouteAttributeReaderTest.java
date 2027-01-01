@@ -16,10 +16,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.sindri.ast.*;
+import io.sindri.ast.data.HttpParameterData;
 import io.sindri.ast.data.HttpRouteData;
 import io.sindri.ast.data.result.HttpRouteAttributeResult;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 public final class HttpRouteAttributeReaderTest {
 
@@ -27,6 +32,49 @@ public final class HttpRouteAttributeReaderTest {
 
     private String fixturePath(String relative) {
         return getClass().getClassLoader().getResource("Fixtures/" + relative).getPath();
+    }
+
+    @Test
+    void computeRegex_buildsTheRegexOfTheFramework() {
+        List<HttpParameterData> parameters =
+                List.of(new HttpParameterData("id", "\\d+", null, false, true));
+
+        assertEquals(
+                "^\\/users\\/(?<id>\\d+)$",
+                reader.computeRegex("/users/{id}", "users.show", parameters));
+    }
+
+    @Test
+    void computeRegex_withAParameterThatThePathMisses_returnsEmpty() {
+        List<HttpParameterData> parameters =
+                List.of(new HttpParameterData("id", "a", null, false, true));
+
+        assertEquals("", reader.computeRegex("/users/{other}", "users.show", parameters));
+    }
+
+    @Test
+    void readFile_escapesAControlCharacterInTheRegex(@TempDir Path tmp) throws IOException {
+        Path file = tmp.resolve("LineController.java");
+        Files.writeString(
+                file,
+                """
+                package app;
+
+                import io.valkyrja.http.routing.annotation.DynamicRoute;
+                import io.valkyrja.http.routing.annotation.Parameter;
+
+                public class LineController {
+                    @DynamicRoute(path = "/lines/{text}", name = "lines.show")
+                    @Parameter(name = "text", regex = "a\\nb")
+                    public void show() {}
+                }
+                """);
+
+        String route =
+                reader.readFile(file.toString()).routes().values().iterator().next().toString();
+
+        assertTrue(route.contains("a\\nb"));
+        assertFalse(route.contains("a\nb"));
     }
 
     @Test
