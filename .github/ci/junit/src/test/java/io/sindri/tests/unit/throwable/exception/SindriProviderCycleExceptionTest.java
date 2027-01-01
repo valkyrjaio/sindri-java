@@ -18,11 +18,13 @@ import org.junit.jupiter.api.Test;
 final class SindriProviderCycleExceptionTest {
 
     @Test
-    void theMessageNamesTheProviderAndThePathWithoutTheirPackages() {
-        var exception = new SindriProviderCycleException("app.A", List.of("app.A", "B"));
+    void theMessageNamesTheProviderAndThePathWithoutTheirPackagesAndTheFile() {
+        var exception =
+                new SindriProviderCycleException("app.A", List.of("app.A", "B"), "/app/B.java");
 
         assertEquals(
-                "Component provider `A` names itself through its dependencies: A -> B -> A.",
+                "Component provider `A` names itself through its dependencies: A -> B -> A."
+                        + " The provider list in `/app/B.java` closes the cycle.",
                 exception.getMessage());
     }
 }

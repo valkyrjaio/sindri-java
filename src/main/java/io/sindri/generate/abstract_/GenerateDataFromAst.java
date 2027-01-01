@@ -188,21 +188,24 @@ public abstract class GenerateDataFromAst {
      * @param config the application configuration
      * @param path the providers on the path from the config to this provider
      * @return the aggregated provider data, nested providers first
-     * @throws SindriProviderCycleException when the provider names itself through its dependencies
+     * @throws SindriProviderCycleException when a provider names itself through its dependencies
      */
     private ComponentProviderResult walkProvider(
             String providerFqn, ConfigResult config, SequencedSet<String> path) {
-        if (!path.add(providerFqn)) {
-            throw new SindriProviderCycleException(providerFqn, List.copyOf(path));
-        }
-
         ComponentProviderResult aggregated = new ComponentProviderResult();
         String filePath = fqnToFilePath(providerFqn, config.namespace(), config.dir());
+
+        path.add(providerFqn);
 
         if (!filePath.isEmpty()) {
             ComponentProviderResult data = componentProviderReader.readFile(filePath);
 
             for (String subProvider : data.componentProviders()) {
+                if (path.contains(subProvider)) {
+                    throw new SindriProviderCycleException(
+                            subProvider, List.copyOf(path), filePath);
+                }
+
                 aggregated = aggregated.merge(walkProvider(subProvider, config, path));
             }
 

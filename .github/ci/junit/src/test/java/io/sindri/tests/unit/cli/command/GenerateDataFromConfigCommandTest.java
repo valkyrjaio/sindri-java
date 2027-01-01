@@ -1255,7 +1255,9 @@ final class GenerateDataFromConfigCommandTest {
         assertEquals(
                 "Component provider `AppComponentProvider` names itself through its dependencies:"
                         + " AppComponentProvider -> AppNestedComponentProvider ->"
-                        + " AppComponentProvider.",
+                        + " AppComponentProvider. The provider list in `"
+                        + appDir.resolve("AppNestedComponentProvider.java")
+                        + "` closes the cycle.",
                 exception.getMessage());
         assertFalse(Files.exists(appDir.resolve("data")));
     }
