@@ -1250,8 +1250,7 @@ final class GenerateDataFromConfigCommandTest {
                 """);
         var command = command(config);
 
-        var exception =
-                assertThrows(SindriProviderCycleException.class, () -> command.run(config));
+        var exception = assertThrows(SindriProviderCycleException.class, () -> command.run(config));
 
         assertEquals(
                 "Component provider `AppComponentProvider` names itself through its dependencies:"
