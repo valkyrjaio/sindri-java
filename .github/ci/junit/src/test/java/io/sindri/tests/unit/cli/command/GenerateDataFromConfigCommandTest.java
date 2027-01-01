@@ -1255,9 +1255,42 @@ final class GenerateDataFromConfigCommandTest {
         assertEquals(
                 "Component provider `AppComponentProvider` names itself through its dependencies:"
                         + " AppComponentProvider -> AppNestedComponentProvider ->"
-                        + " AppComponentProvider.",
+                        + " AppComponentProvider. The provider list in `"
+                        + appDir.resolve("AppNestedComponentProvider.java")
+                        + "` closes the cycle.",
                 exception.getMessage());
         assertFalse(Files.exists(appDir.resolve("data")));
+    }
+
+    @Test
+    void runNamesTheSourceOnTheClasspathForACycleInAPackage(@TempDir Path tmp) throws IOException {
+        Path appDir = writeApp(tmp);
+        String config = appDir.resolve("AppConfig.java").toString();
+        writeFixture(
+                appDir,
+                "AppNestedComponentProvider.java",
+                """
+                package app;
+
+                import java.util.List;
+
+                public final class AppNestedComponentProvider {
+                    public List<Object> getComponentProviders(Object app) {
+                        return List.of(new vendor.FrameworkCycleComponentProvider());
+                    }
+                }
+                """);
+        var command = command(config);
+
+        var exception = assertThrows(SindriProviderCycleException.class, () -> command.run(config));
+
+        assertTrue(
+                exception
+                        .getMessage()
+                        .endsWith(
+                                "The provider list in `vendor/FrameworkCycleComponentProvider.java`"
+                                        + " closes the cycle."),
+                exception::getMessage);
     }
 
     @Test

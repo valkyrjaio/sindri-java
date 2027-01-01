@@ -20,8 +20,9 @@ public class SindriProviderCycleException extends SindriInvalidArgumentException
      *
      * @param provider the provider that names itself
      * @param path the providers on the path from the config to the provider
+     * @param file the file of the provider whose list closes the cycle
      */
-    public SindriProviderCycleException(String provider, List<String> path) {
+    public SindriProviderCycleException(String provider, List<String> path, String file) {
         super(
                 "Component provider `"
                         + getNameWithoutPackage(provider)
@@ -29,7 +30,9 @@ public class SindriProviderCycleException extends SindriInvalidArgumentException
                         + Stream.concat(path.stream(), Stream.of(provider))
                                 .map(SindriProviderCycleException::getNameWithoutPackage)
                                 .collect(Collectors.joining(" -> "))
-                        + ".");
+                        + ". The provider list in `"
+                        + file
+                        + "` closes the cycle.");
     }
 
     protected static String getNameWithoutPackage(String provider) {
