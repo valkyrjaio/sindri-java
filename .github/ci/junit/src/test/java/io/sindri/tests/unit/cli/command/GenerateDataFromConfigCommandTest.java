@@ -22,6 +22,8 @@ import io.sindri.generator.container.contract.ContainerDataFileGeneratorContract
 import io.sindri.generator.enum_.GenerateStatus;
 import io.sindri.generator.throwable.exception.DataFileWriteException;
 import io.sindri.throwable.exception.SindriProviderCycleException;
+import io.valkyrja.cli.interaction.enum_.ExitCode;
+import io.valkyrja.cli.interaction.output.contract.OutputContract;
 import io.valkyrja.cli.interaction.output.factory.OutputFactory;
 import io.valkyrja.cli.interaction.output.factory.contract.OutputFactoryContract;
 import io.valkyrja.cli.routing.data.contract.ArgumentParameterContract;
@@ -1257,6 +1259,35 @@ final class GenerateDataFromConfigCommandTest {
                         + " AppComponentProvider.",
                 exception.getMessage());
         assertFalse(Files.exists(appDir.resolve("data")));
+    }
+
+    @Test
+    void executeReturnsTheGeneralErrorForAProviderCycle(@TempDir Path tmp) throws IOException {
+        Path appDir = writeApp(tmp);
+        writeFixture(
+                appDir,
+                "AppNestedComponentProvider.java",
+                """
+                package app;
+
+                import java.util.List;
+
+                public final class AppNestedComponentProvider {
+                    public List<Object> getComponentProviders(Object app) {
+                        return List.of(new AppNestedComponentProvider());
+                    }
+                }
+                """);
+        var original = System.out;
+        System.setOut(new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8));
+        OutputContract output;
+        try {
+            output = command(appDir.resolve("AppConfig.java").toString()).execute();
+        } finally {
+            System.setOut(original);
+        }
+
+        assertEquals(ExitCode.ERROR, output.getExitCode());
     }
 
     @Test

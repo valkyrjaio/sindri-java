@@ -19,6 +19,7 @@ import io.sindri.generator.container.contract.ContainerDataFileGeneratorContract
 import io.sindri.generator.event.contract.EventDataFileGeneratorContract;
 import io.sindri.generator.grpc.contract.GrpcDataFileGeneratorContract;
 import io.sindri.generator.http.contract.HttpDataFileGeneratorContract;
+import io.valkyrja.cli.interaction.enum_.ExitCode;
 import io.valkyrja.cli.interaction.message.Message;
 import io.valkyrja.cli.interaction.output.contract.OutputContract;
 import io.valkyrja.cli.interaction.output.factory.contract.OutputFactoryContract;
@@ -76,7 +77,8 @@ public class GenerateDataFromConfigCommand extends GenerateDataFromAst {
             output = output.withAddedMessages(new Message("Success\n")).writeMessages();
         } catch (Exception e) {
             output =
-                    output.withAddedMessages(
+                    output.withExitCode(ExitCode.ERROR)
+                            .withAddedMessages(
                                     new Message("Failed\n"),
                                     new Message(
                                             e.getMessage() != null
