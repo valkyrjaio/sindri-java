@@ -26,14 +26,32 @@ import io.valkyrja.cli.interaction.output.factory.contract.OutputFactoryContract
 import io.valkyrja.cli.routing.data.contract.ArgumentParameterContract;
 import io.valkyrja.cli.routing.data.contract.RouteContract;
 import io.valkyrja.container.manager.Container;
+import io.valkyrja.http.message.enum_.RequestMethod;
+import io.valkyrja.http.routing.collection.RouteCollection;
+import io.valkyrja.http.routing.data.HttpRoutingData;
+import io.valkyrja.http.routing.data.contract.DynamicRouteContract;
+import io.valkyrja.http.routing.data.contract.HttpRoutingDataContract;
+import io.valkyrja.http.routing.matcher.Matcher;
+import io.valkyrja.http.routing.processor.Processor;
+import io.valkyrja.http.routing.provider.contract.HttpRouteProviderContract;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import javax.tools.ToolProvider;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Drives {@link GenerateDataFromConfigCommand} end-to-end against a self-consistent app tree. */
 final class GenerateDataFromConfigCommandTest {
@@ -586,6 +604,283 @@ final class GenerateDataFromConfigCommandTest {
         // The whole file must be syntactically valid Java — catches malformed suppliers or bad
         // regex/string escaping that substring checks would miss.
         assertDoesNotThrow(() -> com.github.javaparser.StaticJavaParser.parse(http));
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            nullValues = "null",
+            value = {
+                "/users/5, GET, users.show, id, 5",
+                "/users/5, PUT, users.update, id, 5",
+                "/users/abc, GET, null, null, null",
+                "/users/5, DELETE, null, null, null",
+                "/posts/3, GET, posts.show, id, 3",
+                "/pages, GET, pages.index, page, 1",
+                "/pages/7, GET, pages.index, page, 7",
+                "/files/a.txt, GET, files.show, name, a",
+                "/files/a, GET, null, null, null",
+                "/open/3, GET, open.show, null, null",
+                "/open/a, GET, null, null, null",
+                "/about, GET, about, null, null",
+            })
+    void aProviderDynamicRouteMatchesTheSameWithAndWithoutTheCache(
+            String path,
+            RequestMethod method,
+            @Nullable String name,
+            @Nullable String parameter,
+            @Nullable String value,
+            @TempDir Path tmp)
+            throws Exception {
+        try (URLClassLoader loader = compileAppWithDynamicRoutes(tmp)) {
+            for (RouteCollection collection :
+                    List.of(uncachedCollection(loader), cachedCollection(loader))) {
+                var route = new Matcher(collection, new Container()).match(path, method);
+
+                assertEquals(name, route == null ? null : route.getName());
+                if (parameter != null) {
+                    assertEquals(
+                            value,
+                            ((DynamicRouteContract) route).getParameter(parameter).getValue());
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = RequestMethod.class,
+            names = {"GET", "PUT"})
+    void theCacheHoldsTheRegexesThatTheFrameworkBuilds(RequestMethod method, @TempDir Path tmp)
+            throws Exception {
+        try (URLClassLoader loader = compileAppWithDynamicRoutes(tmp)) {
+            // The matcher skips the empty regex that the framework keeps for a path with no
+            // placeholder.
+            var expected = new HashMap<>(uncachedCollection(loader).getRegexes(method));
+            expected.remove("");
+
+            assertEquals(expected, cachedCollection(loader).getRegexes(method));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "constant-list",
+                "other-list-call",
+                "constant-parameter",
+                "constant-name",
+                "constant-optional",
+                "constant-capture",
+                "unreadable-regex",
+                "constant-route-regex",
+                "plain-route",
+            })
+    void aProviderDynamicRouteWithAnUnreadableArgumentHasNoCachedRegex(
+            String name, @TempDir Path tmp) throws Exception {
+        try (URLClassLoader loader = compileAppWithDynamicRoutes(tmp)) {
+            var cached = cachedCollection(loader);
+
+            assertFalse(cached.getRegexes(RequestMethod.GET).containsValue(name));
+        }
+    }
+
+    private static RouteCollection uncachedCollection(ClassLoader loader) throws Exception {
+        var provider =
+                (HttpRouteProviderContract)
+                        loader.loadClass("app.AppHttpRouteProvider")
+                                .getDeclaredConstructor()
+                                .newInstance();
+        var collection = new RouteCollection();
+        for (var route : provider.getRoutes()) {
+            if (!route.getPath().startsWith("/unreadable")) {
+                collection.add(new Processor().route(route));
+            }
+        }
+
+        return collection;
+    }
+
+    private static RouteCollection cachedCollection(ClassLoader loader) throws Exception {
+        var data =
+                (HttpRoutingDataContract)
+                        loader.loadClass("app.data.AppHttpRoutingData")
+                                .getDeclaredConstructor()
+                                .newInstance();
+        var collection = new RouteCollection();
+        collection.setFromData(
+                new HttpRoutingData(
+                        data.routes(), data.paths(), data.dynamicPaths(), data.regexes()));
+
+        return collection;
+    }
+
+    /** Generates the data of an app, then compiles the provider and the generated routing data. */
+    private static URLClassLoader compileAppWithDynamicRoutes(Path tmp) throws IOException {
+        Path appDir = writeAppWithDynamicRoutes(tmp);
+        var original = System.out;
+        var output = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(output, true, StandardCharsets.UTF_8));
+        try {
+            command(appDir.resolve("AppConfig.java").toString()).execute();
+        } finally {
+            System.setOut(original);
+        }
+
+        Path classes = Files.createDirectories(tmp.resolve("classes"));
+        int status =
+                ToolProvider.getSystemJavaCompiler()
+                        .run(
+                                null,
+                                null,
+                                output,
+                                "-proc:none",
+                                "-classpath",
+                                System.getProperty("java.class.path"),
+                                "-d",
+                                classes.toString(),
+                                appDir.resolve("AppHttpRouteProvider.java").toString(),
+                                appDir.resolve("data/AppHttpRoutingData.java").toString());
+        assertEquals(0, status, () -> output.toString(StandardCharsets.UTF_8));
+
+        return new URLClassLoader(new URL[] {classes.toUri().toURL()});
+    }
+
+    private static Path writeAppWithDynamicRoutes(Path tmp) throws IOException {
+        Path appDir = Files.createDirectories(tmp.resolve("app"));
+
+        writeFixture(
+                appDir,
+                "AppConfig.java",
+                """
+                package app;
+
+                import java.util.List;
+
+                public final class AppConfig {
+                    public AppConfig() {
+                        this(
+                                "app", "ud", "v", "env", true, "UTC", "secret",
+                                "app/data", "app.data",
+                                List.of(new AppComponentProvider()), List.of());
+                    }
+
+                    public AppConfig(
+                            String namespace, String userDir, String version, String env,
+                            boolean debug, String timezone, String secret, String dataPath,
+                            String dataNamespace, List<Object> providers, List<Object> publishers) {}
+                }
+                """);
+
+        writeFixture(
+                appDir,
+                "AppComponentProvider.java",
+                """
+                package app;
+
+                import java.util.List;
+
+                public final class AppComponentProvider {
+                    public List<Object> getHttpProviders(Object app) {
+                        return List.of(new AppHttpRouteProvider());
+                    }
+                }
+                """);
+
+        writeFixture(
+                appDir,
+                "AppHttpRouteProvider.java",
+                """
+                package app;
+
+                import io.valkyrja.container.manager.contract.ContainerContract;
+                import io.valkyrja.http.message.enum_.RequestMethod;
+                import io.valkyrja.http.message.response.contract.ResponseContract;
+                import io.valkyrja.http.routing.constant.Regex;
+                import io.valkyrja.http.routing.data.DynamicRoute;
+                import io.valkyrja.http.routing.data.Parameter;
+                import io.valkyrja.http.routing.data.Route;
+                import io.valkyrja.http.routing.data.contract.ParameterContract;
+                import io.valkyrja.http.routing.data.contract.RouteContract;
+                import io.valkyrja.http.routing.provider.contract.HttpRouteProviderContract;
+                import java.util.List;
+
+                public final class AppHttpRouteProvider implements HttpRouteProviderContract {
+                    public static final String TEXT = "id";
+                    public static final boolean FLAG = true;
+                    public static final ParameterContract ID = new Parameter("id", Regex.NUM);
+                    public static final List<ParameterContract> IDS = List.of(ID);
+
+                    @Override
+                    public List<Class<?>> getControllerClasses() {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<RouteContract> getRoutes() {
+                        return List.of(
+                                new DynamicRoute("/users/{id}", "users.show", "",
+                                        List.of(new Parameter("id", "\\\\d+")),
+                                        AppHttpRouteProvider::handler),
+                                new DynamicRoute("/users/{id}", "users.update", "",
+                                        List.of(new Parameter("id", Regex.NUM)),
+                                        AppHttpRouteProvider::handler,
+                                        List.of(RequestMethod.PUT), List.of(), List.of(), List.of(),
+                                        List.of(), List.of(), null, null),
+                                new DynamicRoute("/posts/{id}", "posts.show", "",
+                                        List.of(new Parameter("id", Regex.NUM)),
+                                        AppHttpRouteProvider::handler),
+                                new DynamicRoute("/pages/{page?}", "pages.index", "",
+                                        List.of(new Parameter("page", Regex.NUM, null, true, true,
+                                                "1", null)),
+                                        AppHttpRouteProvider::handler),
+                                new DynamicRoute("/files/{name}", "files.show",
+                                        "^\\\\/files\\\\/(?<name>[a-z]+)\\\\.txt$",
+                                        List.of(new Parameter("name", "[a-z]+")),
+                                        AppHttpRouteProvider::handler),
+                                new DynamicRoute("/open/{any}", "open.show", "",
+                                        List.of(new Parameter("any", Regex.NUM, null, false, false,
+                                                null, null)),
+                                        AppHttpRouteProvider::handler),
+                                new DynamicRoute("/about", "about", "", List.of(),
+                                        AppHttpRouteProvider::handler),
+                                new DynamicRoute("/unreadable/{id}", "constant-list", "",
+                                        AppHttpRouteProvider.IDS, AppHttpRouteProvider::handler),
+                                new DynamicRoute("/unreadable/{id}", "other-list-call", "",
+                                        List.copyOf(AppHttpRouteProvider.IDS),
+                                        AppHttpRouteProvider::handler),
+                                new DynamicRoute("/unreadable/{id}", "constant-parameter", "",
+                                        List.of(AppHttpRouteProvider.ID),
+                                        AppHttpRouteProvider::handler),
+                                new DynamicRoute("/unreadable/{id}", "constant-name", "",
+                                        List.of(new Parameter(AppHttpRouteProvider.TEXT, "a")),
+                                        AppHttpRouteProvider::handler),
+                                new DynamicRoute("/unreadable/{id}", "constant-optional", "",
+                                        List.of(new Parameter("id", "a", null,
+                                                AppHttpRouteProvider.FLAG, true, null, null)),
+                                        AppHttpRouteProvider::handler),
+                                new DynamicRoute("/unreadable/{id}", "constant-capture", "",
+                                        List.of(new Parameter("id", "a", null, false,
+                                                AppHttpRouteProvider.FLAG, null, null)),
+                                        AppHttpRouteProvider::handler),
+                                new DynamicRoute("/unreadable/{id}", "unreadable-regex", "",
+                                        List.of(new Parameter("id", "a" + "b")),
+                                        AppHttpRouteProvider::handler),
+                                new DynamicRoute("/unreadable/{id}", "constant-route-regex",
+                                        AppHttpRouteProvider.TEXT,
+                                        List.of(new Parameter("id", "a")),
+                                        AppHttpRouteProvider::handler),
+                                new Route("/unreadable/{id}", "plain-route",
+                                        AppHttpRouteProvider::handler));
+                    }
+
+                    public static ResponseContract handler(
+                            ContainerContract container, RouteContract route) {
+                        return null;
+                    }
+                }
+                """);
+
+        return appDir;
     }
 
     @Test

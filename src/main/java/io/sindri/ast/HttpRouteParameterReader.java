@@ -21,6 +21,7 @@ import io.sindri.ast.data.HttpParameterData;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -31,6 +32,8 @@ import org.jspecify.annotations.Nullable;
  */
 public class HttpRouteParameterReader extends AstReader
         implements HttpRouteParameterReaderContract {
+
+    private static final String PARAMETER_CLASS = "io.valkyrja.http.routing.data.Parameter";
 
     @Override
     public List<HttpParameterData> updateParameters(
@@ -56,6 +59,58 @@ public class HttpRouteParameterReader extends AstReader
         }
 
         return parameters;
+    }
+
+    /**
+     * Read the parameters that a dynamic route construction lists, or empty when one of them is
+     * unreadable.
+     *
+     * @param list the fully qualified list expression
+     * @return the parameters
+     */
+    public Optional<List<HttpParameterData>> readParameterList(Expression list) {
+        if (!list.isMethodCallExpr() || !list.asMethodCallExpr().getNameAsString().equals("of")) {
+            return Optional.empty();
+        }
+
+        List<HttpParameterData> parameters = new ArrayList<>();
+
+        for (Expression item : list.asMethodCallExpr().getArguments()) {
+            HttpParameterData parameter = parseParameterConstruction(item);
+            if (parameter == null) {
+                return Optional.empty();
+            }
+            parameters.add(parameter);
+        }
+
+        return Optional.of(parameters);
+    }
+
+    private @Nullable HttpParameterData parseParameterConstruction(Expression item) {
+        if (!extractObjectCreationFqn(item, Map.of(), "").equals(PARAMETER_CLASS)) {
+            return null;
+        }
+
+        List<Expression> arguments = item.asObjectCreationExpr().getArguments();
+        boolean hasFlags = arguments.size() > 2;
+        if (!arguments.get(0).isStringLiteralExpr()
+                || (hasFlags
+                        && (!arguments.get(3).isBooleanLiteralExpr()
+                                || !arguments.get(4).isBooleanLiteralExpr()))) {
+            return null;
+        }
+
+        String regex = resolveRegexValue(arguments.get(1), Map.of(), "");
+        if (regex.isEmpty()) {
+            return null;
+        }
+
+        return new HttpParameterData(
+                arguments.get(0).asStringLiteralExpr().asString(),
+                regex,
+                null,
+                hasFlags && extractBoolean(arguments.get(3)),
+                !hasFlags || extractBoolean(arguments.get(4)));
     }
 
     private void addParameter(
@@ -102,7 +157,7 @@ public class HttpRouteParameterReader extends AstReader
      */
     protected String resolveRegexValue(Expression expr, Map<String, String> importMap, String pkg) {
         if (expr.isStringLiteralExpr()) {
-            return expr.asStringLiteralExpr().getValue();
+            return expr.asStringLiteralExpr().asString();
         }
 
         if (expr.isFieldAccessExpr()) {

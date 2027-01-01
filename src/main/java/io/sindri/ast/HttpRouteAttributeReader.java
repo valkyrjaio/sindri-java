@@ -279,7 +279,7 @@ public class HttpRouteAttributeReader extends AstReader
      */
     @SuppressWarnings(
             "NullAway") // throwaway route used only to compute the regex; handler is unused
-    private String computeRegex(String path, String name, List<HttpParameterData> parameters) {
+    public String computeRegex(String path, String name, List<HttpParameterData> parameters) {
         List<io.valkyrja.http.routing.data.contract.ParameterContract> dataParameters =
                 new java.util.ArrayList<>();
         for (HttpParameterData parameter : parameters) {

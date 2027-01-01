@@ -10,11 +10,13 @@ package io.sindri.generate.abstract_;
 
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.FieldAccessExpr;
+import com.github.javaparser.ast.expr.StringLiteralExpr;
 import io.sindri.ast.CliRouteAttributeReader;
 import io.sindri.ast.ComponentProviderReader;
 import io.sindri.ast.ConfigReader;
 import io.sindri.ast.GrpcRouteAttributeReader;
 import io.sindri.ast.HttpRouteAttributeReader;
+import io.sindri.ast.HttpRouteParameterReader;
 import io.sindri.ast.ListenerProviderReader;
 import io.sindri.ast.MiddlewareClassifier;
 import io.sindri.ast.RouteProviderReader;
@@ -41,10 +43,14 @@ import java.util.SequencedSet;
 
 public abstract class GenerateDataFromAst {
 
+    private static final String DYNAMIC_ROUTE_CLASS = "io.valkyrja.http.routing.data.DynamicRoute";
+
     private final ConfigReader configReader = new ConfigReader();
     private final ComponentProviderReader componentProviderReader = new ComponentProviderReader();
     private final ServiceProviderReader serviceProviderReader = new ServiceProviderReader();
     private final RouteProviderReader routeProviderReader = new RouteProviderReader();
+    private final HttpRouteParameterReader httpRouteParameterReader =
+            new HttpRouteParameterReader();
     private final ListenerProviderReader listenerProviderReader = new ListenerProviderReader();
 
     /**
@@ -353,15 +359,44 @@ public abstract class GenerateDataFromAst {
 
             // Manually-defined provider routes (getRoutes()) are inlined too, so the cached data
             // holds every route and the runtime never has to iterate providers.
-            for (Expression routeExpr : routeProvider.routes()) {
-                String name = extractRouteArgString(routeExpr, 1);
+            for (Expression providerRoute : routeProvider.routes()) {
+                String name = extractRouteArgString(providerRoute, 1);
                 if (name.isEmpty()) {
                     continue;
                 }
+                Expression routeExpr =
+                        withComputedRegex(providerRoute, name, httpRouteAttributeReader);
                 httpRoutes.put(name, "() -> " + routeExpr);
                 httpRouteData.put(name, buildHttpRouteDataFromExpr(routeExpr, name));
             }
         }
+    }
+
+    /**
+     * Fill the empty regex of a dynamic route, because the cached data matches a dynamic route by
+     * its regex only.
+     */
+    private Expression withComputedRegex(
+            Expression routeExpr, String name, HttpRouteAttributeReader reader) {
+        var arguments = routeExpr.asObjectCreationExpr().getArguments();
+        String path = extractRouteArgString(routeExpr, 0);
+        if (!path.contains("{")
+                || !routeExpr.asObjectCreationExpr().getTypeAsString().equals(DYNAMIC_ROUTE_CLASS)
+                || !arguments.get(2).isStringLiteralExpr()
+                || !arguments.get(2).asStringLiteralExpr().getValue().isEmpty()) {
+            return routeExpr;
+        }
+
+        String regex =
+                httpRouteParameterReader
+                        .readParameterList(arguments.get(3))
+                        .map(parameters -> reader.computeRegex(path, name, parameters))
+                        .orElse("");
+
+        Expression computed = routeExpr.clone();
+        computed.asObjectCreationExpr().setArgument(2, new StringLiteralExpr().setString(regex));
+
+        return computed;
     }
 
     private String extractRouteArgString(Expression routeExpr, int index) {
@@ -378,7 +413,11 @@ public abstract class GenerateDataFromAst {
     private HttpRouteData buildHttpRouteDataFromExpr(Expression routeExpr, String name) {
         String path = extractRouteArgString(routeExpr, 0);
         boolean isDynamic = path.contains("{");
-        String regex = isDynamic ? extractRouteArgString(routeExpr, 2) : "";
+        // The generator escapes the regex, so it takes the value without its source escapes.
+        String regex =
+                isDynamic
+                        ? new StringLiteralExpr(extractRouteArgString(routeExpr, 2)).asString()
+                        : "";
 
         return new HttpRouteData(
                 path,
