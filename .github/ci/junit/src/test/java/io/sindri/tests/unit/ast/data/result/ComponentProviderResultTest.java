@@ -24,7 +24,7 @@ final class ComponentProviderResultTest {
     }
 
     @Test
-    void mergeUnionsEachListWithoutDuplicates() {
+    void mergeAppendsEachListAndKeepsRepeats() {
         var a =
                 new ComponentProviderResult(
                         List.of("c1"),
@@ -37,16 +37,18 @@ final class ComponentProviderResultTest {
                 new ComponentProviderResult(
                         List.of("c1", "c2"),
                         List.of("s2"),
-                        List.of(),
-                        List.of(),
-                        List.of(),
-                        List.of("gr2"));
+                        List.of("l1"),
+                        List.of("cr1", "cr2"),
+                        List.of("hr2"),
+                        List.of("gr1", "gr2"));
 
         var merged = a.merge(b);
 
-        assertEquals(List.of("c1", "c2"), merged.componentProviders());
+        assertEquals(List.of("c1", "c1", "c2"), merged.componentProviders());
         assertEquals(List.of("s1", "s2"), merged.serviceProviders());
-        assertEquals(List.of("l1"), merged.listenerProviders());
-        assertEquals(List.of("gr1", "gr2"), merged.grpcRouteProviders());
+        assertEquals(List.of("l1", "l1"), merged.listenerProviders());
+        assertEquals(List.of("cr1", "cr1", "cr2"), merged.cliRouteProviders());
+        assertEquals(List.of("hr1", "hr2"), merged.httpRouteProviders());
+        assertEquals(List.of("gr1", "gr1", "gr2"), merged.grpcRouteProviders());
     }
 }
