@@ -21,6 +21,9 @@ import io.sindri.cli.command.GenerateDataFromConfigCommand;
 import io.sindri.generator.container.contract.ContainerDataFileGeneratorContract;
 import io.sindri.generator.enum_.GenerateStatus;
 import io.sindri.generator.throwable.exception.DataFileWriteException;
+import io.sindri.throwable.exception.SindriProviderCycleException;
+import io.valkyrja.cli.interaction.enum_.ExitCode;
+import io.valkyrja.cli.interaction.output.contract.OutputContract;
 import io.valkyrja.cli.interaction.output.factory.OutputFactory;
 import io.valkyrja.cli.interaction.output.factory.contract.OutputFactoryContract;
 import io.valkyrja.cli.routing.data.contract.ArgumentParameterContract;
@@ -1161,6 +1164,129 @@ final class GenerateDataFromConfigCommandTest {
                 """);
 
         return appDir;
+    }
+
+    @Test
+    void registersAProviderAgainWhenTheConfigNamesItAfterTheApplication(@TempDir Path tmp)
+            throws IOException {
+        Path appDir = writeAppOverridingAFrameworkService(tmp);
+        Path config = appDir.resolve("AppConfig.java");
+        Files.writeString(
+                config,
+                Files.readString(config)
+                        .replace(
+                                "List.of(new AppComponentProvider())",
+                                "List.of(new AppComponentProvider(),"
+                                        + " new vendor.FrameworkComponentProvider())"));
+
+        command(config.toString()).run(config.toString());
+
+        String container =
+                Files.readString(appDir.resolve("data").resolve("AppContainerData.java"));
+
+        // The framework provider registers under the application provider, then again after it, so
+        // its publisher is the last one for the service, as it is at run time.
+        assertTrue(
+                container.contains("vendor.FrameworkServiceProvider::publishFrameworkService"),
+                () -> "the repeated framework provider did not register again:\n" + container);
+        assertFalse(
+                container.contains("app.AppServiceProvider::publishOverriddenService"),
+                () -> "the application publisher outlived the later one:\n" + container);
+    }
+
+    @Test
+    void registersAProviderAgainWhenTwoProvidersNestIt(@TempDir Path tmp) throws IOException {
+        Path appDir = writeAppOverridingAFrameworkService(tmp);
+        Path config = appDir.resolve("AppConfig.java");
+        Files.writeString(
+                config,
+                Files.readString(config)
+                        .replace(
+                                "List.of(new AppComponentProvider())",
+                                "List.of(new AppComponentProvider(),"
+                                        + " new AppOtherComponentProvider())"));
+        writeFixture(
+                appDir,
+                "AppOtherComponentProvider.java",
+                """
+                package app;
+
+                import java.util.List;
+
+                public final class AppOtherComponentProvider {
+                    public List<Object> getComponentProviders(Object app) {
+                        return List.of(new vendor.FrameworkComponentProvider());
+                    }
+                }
+                """);
+
+        command(config.toString()).run(config.toString());
+
+        String container =
+                Files.readString(appDir.resolve("data").resolve("AppContainerData.java"));
+
+        assertTrue(
+                container.contains("vendor.FrameworkServiceProvider::publishFrameworkService"),
+                () -> "the provider two parents name did not register again:\n" + container);
+    }
+
+    @Test
+    void runThrowsForAProviderCycleAndWritesNothing(@TempDir Path tmp) throws IOException {
+        Path appDir = writeApp(tmp);
+        String config = appDir.resolve("AppConfig.java").toString();
+        writeFixture(
+                appDir,
+                "AppNestedComponentProvider.java",
+                """
+                package app;
+
+                import java.util.List;
+
+                public final class AppNestedComponentProvider {
+                    public List<Object> getComponentProviders(Object app) {
+                        return List.of(new AppComponentProvider());
+                    }
+                }
+                """);
+        var command = command(config);
+
+        var exception = assertThrows(SindriProviderCycleException.class, () -> command.run(config));
+
+        assertEquals(
+                "Component provider `AppComponentProvider` names itself through its dependencies:"
+                        + " AppComponentProvider -> AppNestedComponentProvider ->"
+                        + " AppComponentProvider.",
+                exception.getMessage());
+        assertFalse(Files.exists(appDir.resolve("data")));
+    }
+
+    @Test
+    void executeReturnsTheGeneralErrorForAProviderCycle(@TempDir Path tmp) throws IOException {
+        Path appDir = writeApp(tmp);
+        writeFixture(
+                appDir,
+                "AppNestedComponentProvider.java",
+                """
+                package app;
+
+                import java.util.List;
+
+                public final class AppNestedComponentProvider {
+                    public List<Object> getComponentProviders(Object app) {
+                        return List.of(new AppNestedComponentProvider());
+                    }
+                }
+                """);
+        var original = System.out;
+        System.setOut(new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8));
+        OutputContract output;
+        try {
+            output = command(appDir.resolve("AppConfig.java").toString()).execute();
+        } finally {
+            System.setOut(original);
+        }
+
+        assertEquals(ExitCode.ERROR, output.getExitCode());
     }
 
     @Test

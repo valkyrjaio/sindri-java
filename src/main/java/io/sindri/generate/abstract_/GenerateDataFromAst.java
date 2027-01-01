@@ -36,8 +36,10 @@ import io.sindri.generator.event.contract.EventDataFileGeneratorContract;
 import io.sindri.generator.grpc.contract.GrpcDataFileGeneratorContract;
 import io.sindri.generator.http.contract.HttpDataFileGeneratorContract;
 import io.sindri.generator.throwable.exception.DataFileWriteException;
+import io.sindri.throwable.exception.SindriProviderCycleException;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.SequencedSet;
 
@@ -160,10 +162,10 @@ public abstract class GenerateDataFromAst {
 
     private ComponentProviderResult collectProviderData(ConfigResult config) {
         ComponentProviderResult combined = new ComponentProviderResult();
-        java.util.Set<String> visited = new java.util.HashSet<>();
+        SequencedSet<String> path = new LinkedHashSet<>();
 
         for (String providerFqn : config.providers()) {
-            combined = combined.merge(walkProvider(providerFqn, config, visited));
+            combined = combined.merge(walkProvider(providerFqn, config, path));
         }
 
         return combined;
@@ -179,34 +181,37 @@ public abstract class GenerateDataFromAst {
      * is merged last. Collecting the other way round lets a framework publisher shadow the
      * application's, which silently discards the generated cache the application meant to use.
      *
-     * <p>A visited set guards against cycles, so a provider reached twice is walked once.
+     * <p>A provider registers each time the tree names it, as the framework registers it at run
+     * time.
      *
      * @param providerFqn the component provider to walk
      * @param config the application configuration
-     * @param visited the providers already walked
+     * @param path the providers on the path from the config to this provider
      * @return the aggregated provider data, nested providers first
+     * @throws SindriProviderCycleException when the provider names itself through its dependencies
      */
     private ComponentProviderResult walkProvider(
-            String providerFqn, ConfigResult config, java.util.Set<String> visited) {
-        ComponentProviderResult aggregated = new ComponentProviderResult();
-
-        if (!visited.add(providerFqn)) {
-            return aggregated;
+            String providerFqn, ConfigResult config, SequencedSet<String> path) {
+        if (!path.add(providerFqn)) {
+            throw new SindriProviderCycleException(providerFqn, List.copyOf(path));
         }
 
+        ComponentProviderResult aggregated = new ComponentProviderResult();
         String filePath = fqnToFilePath(providerFqn, config.namespace(), config.dir());
 
-        if (filePath.isEmpty()) {
-            return aggregated;
+        if (!filePath.isEmpty()) {
+            ComponentProviderResult data = componentProviderReader.readFile(filePath);
+
+            for (String subProvider : data.componentProviders()) {
+                aggregated = aggregated.merge(walkProvider(subProvider, config, path));
+            }
+
+            aggregated = aggregated.merge(data);
         }
 
-        ComponentProviderResult data = componentProviderReader.readFile(filePath);
+        path.remove(providerFqn);
 
-        for (String subProvider : data.componentProviders()) {
-            aggregated = aggregated.merge(walkProvider(subProvider, config, visited));
-        }
-
-        return aggregated.merge(data);
+        return aggregated;
     }
 
     private Map<String, String[]> collectPublishers(

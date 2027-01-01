@@ -9,9 +9,7 @@
 package io.sindri.ast.data.result;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.SequencedSet;
 
 public record ComponentProviderResult(
         List<String> componentProviders,
@@ -27,17 +25,17 @@ public record ComponentProviderResult(
 
     public ComponentProviderResult merge(ComponentProviderResult other) {
         return new ComponentProviderResult(
-                mergeUnique(componentProviders, other.componentProviders),
-                mergeUnique(serviceProviders, other.serviceProviders),
-                mergeUnique(listenerProviders, other.listenerProviders),
-                mergeUnique(cliRouteProviders, other.cliRouteProviders),
-                mergeUnique(httpRouteProviders, other.httpRouteProviders),
-                mergeUnique(grpcRouteProviders, other.grpcRouteProviders));
+                append(componentProviders, other.componentProviders),
+                append(serviceProviders, other.serviceProviders),
+                append(listenerProviders, other.listenerProviders),
+                append(cliRouteProviders, other.cliRouteProviders),
+                append(httpRouteProviders, other.httpRouteProviders),
+                append(grpcRouteProviders, other.grpcRouteProviders));
     }
 
-    private static List<String> mergeUnique(List<String> a, List<String> b) {
-        SequencedSet<String> set = new LinkedHashSet<>(a);
-        set.addAll(b);
-        return new ArrayList<>(set);
+    private static List<String> append(List<String> a, List<String> b) {
+        List<String> list = new ArrayList<>(a);
+        list.addAll(b);
+        return list;
     }
 }
