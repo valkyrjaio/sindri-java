@@ -92,8 +92,11 @@ public class HttpRouteParameterReader extends AstReader
         }
 
         List<Expression> arguments = item.asObjectCreationExpr().getArguments();
-        // Parameter has two constructors, one with two arguments and one with all seven.
-        boolean hasFlags = arguments.size() > 2;
+        boolean hasFlags = arguments.size() == 7;
+        if (!hasFlags && arguments.size() != 2) {
+            return null;
+        }
+
         if (!arguments.get(0).isStringLiteralExpr()
                 || (hasFlags
                         && (!arguments.get(3).isBooleanLiteralExpr()

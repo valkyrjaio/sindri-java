@@ -382,6 +382,7 @@ public abstract class GenerateDataFromAst {
         String path = extractRouteArgString(routeExpr, 0);
         if (!path.contains("{")
                 || !routeExpr.asObjectCreationExpr().getTypeAsString().equals(DYNAMIC_ROUTE_CLASS)
+                || arguments.size() < 4
                 || !arguments.get(2).isStringLiteralExpr()
                 || !arguments.get(2).asStringLiteralExpr().getValue().isEmpty()) {
             return routeExpr;

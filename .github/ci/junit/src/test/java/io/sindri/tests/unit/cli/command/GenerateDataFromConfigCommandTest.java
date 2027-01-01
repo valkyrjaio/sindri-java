@@ -685,6 +685,39 @@ final class GenerateDataFromConfigCommandTest {
         }
     }
 
+    @Test
+    void aProviderDynamicRouteWithNoParameterListKeepsItsConstruction(@TempDir Path tmp)
+            throws IOException {
+        Path appDir = writeAppWithDynamicRoutes(tmp);
+        writeFixture(
+                appDir,
+                "AppHttpRouteProvider.java",
+                """
+                package app;
+
+                import io.valkyrja.http.routing.data.DynamicRoute;
+                import java.util.List;
+
+                public final class AppHttpRouteProvider {
+                    public List<Object> getRoutes() {
+                        return List.of(new DynamicRoute("/short/{id}", "short", ""));
+                    }
+                }
+                """);
+
+        var original = System.out;
+        System.setOut(new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8));
+        try {
+            command(appDir.resolve("AppConfig.java").toString()).execute();
+        } finally {
+            System.setOut(original);
+        }
+
+        assertTrue(
+                Files.readString(appDir.resolve("data/AppHttpRoutingData.java"))
+                        .contains("DynamicRoute(\"/short/{id}\", \"short\", \"\")"));
+    }
+
     private static RouteCollection uncachedCollection(ClassLoader loader) throws Exception {
         var provider =
                 (HttpRouteProviderContract)

@@ -18,7 +18,11 @@ import io.sindri.ast.HttpRouteParameterReader;
 import io.sindri.ast.data.HttpParameterData;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Test the {@link HttpRouteParameterReader}. */
 final class HttpRouteParameterReaderTest {
@@ -38,6 +42,33 @@ final class HttpRouteParameterReaderTest {
                         .findFirst(MethodDeclaration.class)
                         .orElseThrow();
         return reader.updateParameters(method, imports, "app");
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "new P(\"id\", \"a\")                                     | false | true",
+                "new P(\"id\", \"a\", null, true, false, null, null)      | true  | false",
+            })
+    void readsAParameterList(String construction, boolean isOptional, boolean shouldCapture) {
+        List<HttpParameterData> params = readList(construction).orElseThrow();
+
+        assertEquals(
+                List.of(new HttpParameterData("id", "a", null, isOptional, shouldCapture)), params);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"new P(\"id\")", "new P(\"id\", \"a\", null)", "new Other(\"id\", \"a\")"})
+    void leavesOutAListWithAnUnreadableParameter(String construction) {
+        assertTrue(readList(construction).isEmpty());
+    }
+
+    private Optional<List<HttpParameterData>> readList(String construction) {
+        String source = construction.replace("P(", "io.valkyrja.http.routing.data.Parameter(");
+        return reader.readParameterList(
+                StaticJavaParser.parseExpression("List.of(" + source + ")"));
     }
 
     @Test
